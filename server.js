@@ -1,0 +1,9 @@
+const express=require('express');const {Pool}=require('pg');const crypto=require('crypto');const {estimate}=require('./logic');const app=express();app.use(express.json({limit:'32kb'}));
+const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DB_SSL==='false'?false:{rejectUnauthorized:false},max:3}):null;
+app.get('/health',(req,res)=>res.json({roll_no:process.env.ROLL_NO||'YOUR_ROLL_NUMBER',problem:2,commit:process.env.COMMIT_HASH||process.env.VERCEL_GIT_COMMIT_SHA||'local'}));
+app.post('/api/estimate',(req,res)=>{try{res.json(estimate(req.body));}catch(e){res.status(400).json({error:e.message});}});
+async function db(){if(!pool)throw Error('Set DATABASE_URL to enable cloud scenario storage.');await pool.query('CREATE TABLE IF NOT EXISTS scenarios (id text PRIMARY KEY, workload jsonb NOT NULL, created_at timestamptz DEFAULT now())');return pool;}
+app.post('/api/scenarios',async(req,res)=>{try{estimate(req.body);const p=await db(),id=crypto.randomUUID();await p.query('INSERT INTO scenarios(id,workload) VALUES($1,$2)',[id,JSON.stringify(req.body)]);res.status(201).json({id});}catch(e){res.status(400).json({error:e.message});}});
+app.get('/api/scenarios/:id',async(req,res)=>{try{const p=await db(),r=await p.query('SELECT workload FROM scenarios WHERE id=$1',[req.params.id]);if(!r.rows.length)return res.status(404).json({error:'Scenario not found'});res.json({workload:r.rows[0].workload,result:estimate(r.rows[0].workload)});}catch(e){res.status(503).json({error:e.message});}});
+app.use(express.static('public'));app.get('/scenario/:id',(req,res)=>res.sendFile(require('path').join(__dirname,'public/index.html')));app.use((err,req,res,next)=>res.status(400).json({error:'Invalid request'}));
+app.listen(process.env.PORT||3000,()=>console.log('CloudWise running'));

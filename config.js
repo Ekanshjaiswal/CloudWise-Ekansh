@@ -1,0 +1,1 @@
+module.exports = { target: 0.7, minimum: 1, delay: 1, hours: 720, storage: 2, transfer: 5, saas: 150, onPrem: 240000, months: 36, upkeep: 3000, reservedDiscount: 0.4, sizes: [{name:'Small',capacity:100,price:4},{name:'Medium',capacity:200,price:8},{name:'Large',capacity:400,price:16}], paas:{capacity:150,price:6} };
